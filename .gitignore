@@ -1,0 +1,22 @@
+# ---- OS ----
+Thumbs.db
+ehthumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+
+# ---- editors ----
+.vscode/
+.idea/
+*.swp
+
+# ---- Python (make_icon.py) ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- logs / temp ----
+*.log
+*.tmp
+.tmp/
