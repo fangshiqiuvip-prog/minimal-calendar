@@ -1,10 +1,111 @@
-# 极简本地日历 · Minimal Local Calendar
+# Minimal Local Calendar · 极简本地日历
+
+[![License: MIT](https://img.shields.io/github/license/fangshiqiuvip-prog/minimal-calendar?color=2C7A59)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/fangshiqiuvip-prog/minimal-calendar)](https://github.com/fangshiqiuvip-prog/minimal-calendar/releases)
+[![Live demo](https://img.shields.io/website?url=https%3A%2F%2Ffangshiqiuvip-prog.github.io%2Fminimal-calendar%2F&label=demo&up_message=online&down_message=offline)](https://fangshiqiuvip-prog.github.io/minimal-calendar/)
+[![Stars](https://img.shields.io/github/stars/fangshiqiuvip-prog/minimal-calendar)](https://github.com/fangshiqiuvip-prog/minimal-calendar/stargazers)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](.)
+
+**English** · [简体中文](#简体中文)
+
+A single-file, offline Chinese calendar in your browser. No account, no sync, no build step, no dependencies — your data never leaves your device.
+
+**▶ Live demo: [fangshiqiuvip-prog.github.io/minimal-calendar](https://fangshiqiuvip-prog.github.io/minimal-calendar/)**
+
+![screenshot](screenshot.png)
+
+## Why
+
+Most calendars want you to sign up, sync to a server, or install a desktop app just to check a date. This project does exactly one thing:
+
+> Open it, see the date, write a note, close it. Data stays in your browser. No signup, no network, no upload.
+
+The whole application is one `index.html` — no framework, no bundler, no `npm install`.
+
+## Features
+
+- **4-week rolling grid** (28 days per screen), week starts on Monday
+- **Chinese lunar calendar + 24 solar terms** — lunar day beside each date, solar terms highlighted in the accent color
+- **Per-day events** — click a day to open an inline editor; multiple entries per day, each with an optional second line
+- **Keyboard-first** — `←` / `→` to page, `T` for today, `Esc` to close
+- **Local-only storage with triple redundancy**:
+  - primary data in `localStorage`
+  - last-saved copy kept for one-click rollback
+  - 5 rotating snapshots that restore automatically if the main data disappears
+  - plus an `IndexedDB` mirror
+- **JSON import / export** for backups
+- Works offline, on desktop and mobile browsers
+
+## Quick start
+
+Use the [live demo](https://fangshiqiuvip-prog.github.io/minimal-calendar/), or:
+
+```bash
+git clone https://github.com/fangshiqiuvip-prog/minimal-calendar.git
+cd minimal-calendar
+```
+
+Then just open `index.html` in a browser — double-clicking works too. To serve it over HTTP (e.g. for phone access on your LAN):
+
+```bash
+python -m http.server 8000
+```
+
+## Project structure
+
+```
+.
+├── index.html            # everything: HTML + CSS + JS
+├── lib/
+│   └── solarlunar.min.js # lunar calendar / solar terms (third-party, see Credits)
+├── calendar.ico          # favicon
+├── icon.png              # app icon preview
+├── screenshot.png        # screenshot used above
+└── make_icon.py          # regenerates calendar.ico with Pillow (dev only)
+```
+
+## Customize
+
+- **Colors** — edit the `:root` custom properties at the top of `index.html` (`--accent`, `--line`, …)
+- **Week start** — defaults to Monday; see `mondayOf()` and the weekday header
+- **Days per screen** — `addDays(startDate, 27)` inside `render()`
+- **Icon** — `pip install pillow && python make_icon.py`
+
+## Data format
+
+Exported backups are a JSON object keyed by `YYYY-MM-DD`, each value an array of events:
+
+```json
+{
+  "2026-12-07": [
+    { "t": "10:00 standup", "s": "bring the quarterly numbers" },
+    { "t": "Reply to client email", "s": "" }
+  ]
+}
+```
+
+`t` is the event text, `s` is the optional second line.
+
+## Browser support
+
+Tested on recent Chrome, Edge, Firefox and Safari. Requires `localStorage`, `IndexedDB` and CSS Grid.
+
+## Credits
+
+- Lunar calendar and solar-term math by [solarlunar](https://github.com/jjonline/calendar.js) (Ajing / JJonline), kept verbatim in `lib/` under its original license
+- System font stack only — no web fonts are downloaded
+
+## License
+
+[MIT](LICENSE) © 2026 CalendarApp contributors
+
+---
+
+# 简体中文
 
 一个**单文件、零安装、不联网**的中文日历网页。双击 `index.html` 就能用，数据只存在你自己的浏览器里。
 
 **▶ 在线试用：[fangshiqiuvip-prog.github.io/minimal-calendar](https://fangshiqiuvip-prog.github.io/minimal-calendar/)**（数据依然只存在你本地浏览器）
-
-![screenshot](screenshot.png)
 
 ## 为什么做这个
 
@@ -32,8 +133,8 @@
 ## 快速开始
 
 ```bash
-git clone https://github.com/<你的用户名>/<仓库名>.git
-cd <仓库名>
+git clone https://github.com/fangshiqiuvip-prog/minimal-calendar.git
+cd minimal-calendar
 ```
 
 然后用浏览器打开 `index.html` 即可。也可以直接双击文件，或拖进浏览器窗口。
