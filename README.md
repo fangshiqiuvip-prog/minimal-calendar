@@ -2,6 +2,8 @@
 
 一个**单文件、零安装、不联网**的中文日历网页。双击 `index.html` 就能用，数据只存在你自己的浏览器里。
 
+**▶ 在线试用：[fangshiqiuvip-prog.github.io/minimal-calendar](https://fangshiqiuvip-prog.github.io/minimal-calendar/)**（数据依然只存在你本地浏览器）
+
 ![screenshot](screenshot.png)
 
 ## 为什么做这个
