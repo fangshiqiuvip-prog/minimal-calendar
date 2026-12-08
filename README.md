@@ -95,12 +95,13 @@ Tested on recent Chrome, Edge, Firefox and Safari. Requires `localStorage`, `Ind
 
 ## Credits
 
+- Thanks to this great AI era — and to **DeepSeek**, a light for humanity. This project was written end to end with AI assistance.
 - Lunar calendar and solar-term math by [solarlunar](https://github.com/jjonline/calendar.js) (Ajing / JJonline), kept verbatim in `lib/` under its original license
 - System font stack only — no web fonts are downloaded
 
 ## License
 
-[MIT](LICENSE) © 2026 CalendarApp contributors
+[MIT](LICENSE) © 2026 fangshiqiu-love-carry
 
 ---
 
@@ -192,9 +193,10 @@ python -m http.server 8000
 
 ## 致谢
 
+- 感谢伟大的 AI 时代，感谢 **DeepSeek** 是人类之光 —— 这个项目从第一行代码到每次发版，都是在 AI 的协作下完成的
 - 农历与节气换算使用 [solarlunar](https://github.com/jjonline/calendar.js)（作者 Ajing / JJonline），遵循其原始开源许可，文件原样保留在 `lib/` 下
 - 字体使用系统字体栈，不加载任何网络字体
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 CalendarApp contributors
+[MIT](LICENSE) © 2026 fangshiqiu-love-carry
