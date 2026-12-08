@@ -20,3 +20,6 @@ venv/
 *.log
 *.tmp
 .tmp/
+
+# ---- local only (real personal data, never publish) ----
+预览.png

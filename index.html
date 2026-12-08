@@ -49,20 +49,29 @@
 
   /* ---------- weekday row ---------- */
   .weekdays{
-    flex:none;display:grid;grid-template-columns:repeat(7,1fr);
+    flex:none;display:grid;grid-template-columns:36px repeat(7,1fr);
     height:29px;align-items:center;border-bottom:1px solid var(--line);
   }
   .weekdays div{text-align:center;font-size:12px;color:var(--muted)}
 
   /* ---------- month grid ---------- */
-  .grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);min-height:0}
+  .grid{flex:1;display:grid;grid-template-columns:36px repeat(7,1fr);grid-template-rows:repeat(4,1fr);min-height:0}
+
+  /* 左侧「本周 / 上周」竖排标签 */
+  .wlab{
+    display:flex;align-items:center;justify-content:center;
+    border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+    font-size:11px;letter-spacing:2px;color:#b3bbc2;
+    writing-mode:vertical-rl;user-select:none;
+  }
+  .wlab.now{color:var(--accent);font-weight:600;letter-spacing:1px}
   .cell{
     position:relative;overflow:hidden;
     border-right:1px solid var(--line);border-bottom:1px solid var(--line);
     padding:5px 8px 0;
     display:flex;flex-direction:column;
   }
-  .cell:nth-child(7n){border-right:none}
+  .cell:nth-child(8n){border-right:none}
   .cell:hover{background:var(--hover)}
   /* 今天整格淡蓝色 */
   .cell.today{background:#e8f3fd}
@@ -90,11 +99,18 @@
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   }
   .ev .tm{color:var(--muted);margin-right:5px;font-variant-numeric:tabular-nums}
+  /* 已完成：划杠 + 变灰 */
+  .ev.done{color:#a7afb6}
+  .ev.done .tm{color:#b9c0c6}
+  .ev.done .tt{text-decoration:line-through}
+  /* 标黄提醒 */
+  .ev.hl{background:#ffe8a3;border-radius:4px;padding:0 4px;margin:0 -4px}
+  .ev.hl.done{background:#f0e9d2}
   .ev.more{color:var(--muted)}
 
   /* ---------- hover editor ---------- */
   .pop{
-    position:fixed;z-index:50;width:326px;
+    position:fixed;z-index:50;width:368px;
     background:#fff;border:1px solid #eaedef;border-radius:14px;
     box-shadow:0 14px 36px rgba(15,23,42,.14),0 2px 8px rgba(15,23,42,.06);
     padding:13px 13px 11px;
@@ -124,6 +140,21 @@
   }
   .row input:focus,.row textarea:focus{border-bottom-color:var(--accent)}
   .row input::placeholder,.row textarea::placeholder{color:#c3cacf}
+  .row.done textarea.s{text-decoration:line-through;color:#a7afb6}
+  .row .cb,.row .mk{
+    border:none;background:transparent;cursor:pointer;line-height:1;flex:none;
+    font-size:14px;padding:5px 4px;border-radius:6px;color:#c8d0d6;margin-top:5px;
+  }
+  .row .cb{
+    width:22px;height:22px;padding:0;margin-top:4px;
+    border:1px solid #d7dee3;border-radius:50%;
+    font-size:12px;display:flex;align-items:center;justify-content:center;
+    color:#b6bfc6;background:#fff;
+  }
+  .row .cb:hover{border-color:#0f766e;color:#0f766e}
+  .row .cb.on{background:#0f766e;border-color:#0f766e;color:#fff}
+  .row .mk:hover{background:#f1f3f4}
+  .row .mk.on{color:#c98a00}
   .row .x{
     border:none;background:transparent;color:#cfd5da;cursor:pointer;font-size:15px;line-height:1;
     padding:2px 4px;border-radius:6px;opacity:0;margin-top:8px;
@@ -171,7 +202,7 @@
 </header>
 
 <div class="weekdays">
-  <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+  <div></div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
 </div>
 
 <main class="grid" id="grid"></main>
@@ -255,7 +286,20 @@
   function addDays(d, n) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   }
-  var startDate = mondayOf(new Date());
+  var startDate = addDays(mondayOf(new Date()), -14);   // 默认给到：上上周 / 上周 / 本周 / 下周
+
+  function weekOffsetOf(weekStart) {
+    var thisMon = mondayOf(new Date());
+    return Math.round((weekStart.getTime() - thisMon.getTime()) / 604800000);
+  }
+  function weekLabel(off) {
+    if (off === 0) return '本周';
+    if (off === -1) return '上周';
+    if (off === -2) return '上上周';
+    if (off === 1) return '下周';
+    if (off === 2) return '下下周';
+    return off > 0 ? (off + 1) + '周后' : (Math.abs(off) + 1) + '周前';
+  }
 
   var gridEl = document.getElementById('grid');
   var ymEl = document.getElementById('ym');
@@ -281,14 +325,22 @@
   }
 
   /* ============ 渲染 ============ */
-  // 按添加的先后顺序显示，不做时间排序
-  function sortedEvents(key) {
-    return (data[key] || []).filter(function (e) { return (e.t && e.t.trim()) || (e.s && e.s.trim()); });
+  // 按添加的先后顺序取事件（保留它在 data[key] 里的原始下标，方便点选）
+  function eventEntries(key) {
+    var arr = data[key] || [];
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var e = arr[i];
+      if ((e.t && e.t.trim()) || (e.s && e.s.trim())) out.push({ e: e, i: i });
+    }
+    return out;
   }
 
-  function makeEvEl(e) {
+  function makeEvEl(entry) {
+    var e = entry.e;
     var div = document.createElement('div');
-    div.className = 'ev';
+    div.className = 'ev' + (e.d ? ' done' : '') + (e.c === 'y' ? ' hl' : '');
+    div.dataset.i = entry.i;
     var t = (e.t || '').trim();
     var s = (e.s || '').trim();
     if (t) {
@@ -308,9 +360,9 @@
   function fillCell(cell, key) {
     var box = cell.querySelector('.evs');
     if (!box) return;
-    var evs = sortedEvents(key);
+    var entries = eventEntries(key);
     box.innerHTML = '';
-    for (var i = 0; i < evs.length; i++) box.appendChild(makeEvEl(evs[i]));
+    for (var i = 0; i < entries.length; i++) box.appendChild(makeEvEl(entries[i]));
 
     var fits = function () { return box.scrollHeight <= box.clientHeight + 1; };
     var removed = 0;
@@ -357,16 +409,21 @@
 
     var html = '';
 
-    for (var i = 0; i < 28; i++) {
-      var d = addDays(startDate, i);
-      var key = keyOf(d);
-      var lun = lunarInfoOf(d);
-      html += '<div class="cell' + (key === todayKey ? ' today' : '') +
-              '" data-key="' + key + '">' +
-              '<div class="dhead"><div class="num">' + d.getDate() + '</div>' +
-              '<div class="lun' + (lun.term ? ' term' : '') + '">' + esc(lun.text) + '</div></div>' +
-              '<div class="evs"></div>' +
-              '</div>';
+    for (var w = 0; w < 4; w++) {
+      var wStart = addDays(startDate, w * 7);
+      var off = weekOffsetOf(wStart);
+      html += '<div class="wlab' + (off === 0 ? ' now' : '') + '">' + weekLabel(off) + '</div>';
+      for (var i = 0; i < 7; i++) {
+        var d = addDays(wStart, i);
+        var key = keyOf(d);
+        var lun = lunarInfoOf(d);
+        html += '<div class="cell' + (key === todayKey ? ' today' : '') +
+                '" data-key="' + key + '">' +
+                '<div class="dhead"><div class="num">' + d.getDate() + '</div>' +
+                '<div class="lun' + (lun.term ? ' term' : '') + '">' + esc(lun.text) + '</div></div>' +
+                '<div class="evs"></div>' +
+                '</div>';
+      }
     }
     gridEl.innerHTML = html;
 
@@ -413,9 +470,12 @@
     var rowsEl = popEl.querySelector('#rows');
     var html = '';
     for (var i = 0; i < list.length; i++) {
-      html += '<div class="row" data-i="' + i + '">' +
-              '<input class="t" maxlength="5" placeholder="时间" value="' + esc(list[i].t || '') + '">' +
-              '<textarea class="s" rows="1" placeholder="要做什么">' + esc(list[i].s || '') + '</textarea>' +
+      var it = list[i] || {};
+      html += '<div class="row' + (it.d ? ' done' : '') + '" data-i="' + i + '">' +
+              '<button class="cb' + (it.d ? ' on' : '') + '" title="' + (it.d ? '已完成，点一下取消' : '标记完成') + '">' + (it.d ? '✓' : '○') + '</button>' +
+              '<input class="t" maxlength="5" placeholder="时间" value="' + esc(it.t || '') + '">' +
+              '<textarea class="s" rows="1" placeholder="要做什么">' + esc(it.s || '') + '</textarea>' +
+              '<button class="mk' + (it.c === 'y' ? ' on' : '') + '" title="标黄提醒">▮</button>' +
               '<button class="x" title="删除">×</button>' +
               '</div>';
     }
@@ -468,7 +528,8 @@
     }
 
     popEl.querySelector('#pclose').onclick = function () { closePop(true); };
-    popEl.querySelector('#padd').onclick = function () {
+    popEl.querySelector('#padd').onclick = function (e) {
+      e.stopPropagation();
       data[curKey] = data[curKey] || [];
       data[curKey].push({ t: '', s: '' });
       renderRows(true);
@@ -541,11 +602,43 @@
   }
 
   function onRowClick(e) {
-    if (!e.target.classList.contains('x')) return;
-    var row = e.target.closest('.row');
-    var i = +row.dataset.i;
-    if (data[curKey]) data[curKey].splice(i, 1);
-    if (!data[curKey] || !data[curKey].length) data[curKey] = [{ t: '', s: '' }];
+    // 这里会重绘行，元素随之被替换，必须阻止冒泡到 document，
+    // 否则 document 的「点外面关闭」会误判成点了外面，把卡片关掉
+    e.stopPropagation();
+
+    var btn = e.target.closest('button');
+    var row, i, list;
+
+    if (btn) {
+      row = btn.closest('.row');
+      i = +row.dataset.i;
+      list = data[curKey];
+      if (!list || !list[i]) return;
+
+      if (btn.classList.contains('x')) {
+        list.splice(i, 1);
+        if (!list.length) data[curKey] = [{ t: '', s: '' }];
+      } else if (btn.classList.contains('cb')) {
+        list[i].d = !list[i].d;
+      } else if (btn.classList.contains('mk')) {
+        list[i].c = list[i].c === 'y' ? '' : 'y';
+      } else {
+        return;
+      }
+      renderRows(false);
+      save();
+      updateCell(curKey);
+      return;
+    }
+
+    // 点在这一行的空白处，也算「完成」
+    if (e.target.closest('input, textarea')) return;
+    row = e.target.closest('.row');
+    if (!row) return;
+    i = +row.dataset.i;
+    list = data[curKey];
+    if (!list || !list[i]) return;
+    list[i].d = !list[i].d;
     renderRows(false);
     save();
     updateCell(curKey);
@@ -601,6 +694,8 @@
   });
 
   document.addEventListener('click', function (e) {
+    // 元素已被重绘移除时（比如点了卡片里会重绘的按钮），不算「点外面」
+    if (!e.target || !e.target.isConnected) return;
     if (e.target.closest('.pop') || e.target.closest('.cell') || e.target.closest('.menu') || e.target.closest('#more')) return;
     closePop(true);
     menuEl.classList.remove('show');
@@ -628,7 +723,7 @@
     render();
   }
   function goToday() {
-    startDate = mondayOf(new Date());
+    startDate = addDays(mondayOf(new Date()), -14);
     render();
   }
 
@@ -765,7 +860,7 @@
     lastTodayKey = k;
     // 到了新的一天：如果今天已经不在当前这 4 周里，就把视图挪回本周
     var from = keyOf(startDate), to = keyOf(addDays(startDate, 27));
-    if (k < from || k > to) startDate = mondayOf(new Date());
+    if (k < from || k > to) startDate = addDays(mondayOf(new Date()), -14);
     render();
   }, 30000);
 })();

@@ -25,8 +25,10 @@ The whole application is one `index.html` — no framework, no bundler, no `npm 
 ## Features
 
 - **4-week rolling grid** (28 days per screen), week starts on Monday
+- **Week labels in the left gutter** — 上上周 / 上周 / 本周 / 下周, the current week accented
 - **Chinese lunar calendar + 24 solar terms** — lunar day beside each date, solar terms highlighted in the accent color
 - **Per-day events** — click a day to open an inline editor; multiple entries per day, each with an optional second line
+- **Done & highlight states** — tick an entry to strike it through and grey it out; mark it yellow to keep it in sight
 - **Keyboard-first** — `←` / `→` to page, `T` for today, `Esc` to close
 - **Local-only storage with triple redundancy**:
   - primary data in `localStorage`
@@ -68,7 +70,7 @@ python -m http.server 8000
 
 - **Colors** — edit the `:root` custom properties at the top of `index.html` (`--accent`, `--line`, …)
 - **Week start** — defaults to Monday; see `mondayOf()` and the weekday header
-- **Days per screen** — `addDays(startDate, 27)` inside `render()`
+- **Days per screen** — the view always renders 4 weeks; adjust the `-14` offset in `startDate` and the `w < 4` loop inside `render()`
 - **Icon** — `pip install pillow && python make_icon.py`
 
 ## Data format
@@ -79,12 +81,13 @@ Exported backups are a JSON object keyed by `YYYY-MM-DD`, each value an array of
 {
   "2026-12-07": [
     { "t": "10:00 standup", "s": "bring the quarterly numbers" },
-    { "t": "Reply to client email", "s": "" }
+    { "t": "Reply to client email", "s": "", "d": true },
+    { "t": "Renew the domain", "s": "", "c": "y" }
   ]
 }
 ```
 
-`t` is the event text, `s` is the optional second line.
+`t` is the event text, `s` is the optional second line, `d: true` marks the entry as done, and `c: "y"` marks it as highlighted (yellow).
 
 ## Browser support
 
@@ -118,8 +121,10 @@ Tested on recent Chrome, Edge, Firefox and Safari. Requires `localStorage`, `Ind
 ## 功能
 
 - **4 周滚动视图**（每屏 28 天），周一开始
+- **左侧周标签**：上上周 / 上周 / 本周 / 下周，当前周用主题色标出
 - **农历 + 二十四节气**：日期旁显示农历日、初一显示月份，节气用主题色标出
 - **事件记录**：点日期格弹出编辑面板，一天多条，可加第二行备注
+- **完成与标黄**：每条事件可勾选完成（划杠变灰），也可标黄提醒，一眼看出哪件还没做
 - **今天高亮**，当前选中格有描边
 - **键盘操作**：`←` / `→` 翻页，`T` 回到今天，`Esc` 关闭面板
 - **本地存储 + 三重保险**：
@@ -162,7 +167,7 @@ python -m http.server 8000
 
 - **配色**：`index.html` 顶部 `:root` 里有 `--accent`（主色）、`--line` 等变量，改完立即生效
 - **周起始日**：默认周一，逻辑集中在 `mondayOf()` 与星期标题栏
-- **视图天数**：`render()` 里 `addDays(startDate, 27)` 控制每屏 28 天
+- **视图范围**：固定渲染 4 周，起始点由 `startDate` 里的 `-14` 决定（本周一往前两周），循环条件在 `render()` 的 `w < 4`
 - **重新生成图标**：`pip install pillow` 后运行 `python make_icon.py`
 
 ## 数据格式
@@ -173,12 +178,13 @@ python -m http.server 8000
 {
   "2026-12-07": [
     { "t": "上午 10:00 周会", "s": "带上季度数据" },
-    { "t": "给客户回邮件", "s": "" }
+    { "t": "给客户回邮件", "s": "", "d": true },
+    { "t": "续费域名", "s": "", "c": "y" }
   ]
 }
 ```
 
-`t` 是事件正文，`s` 是备注行。字段可选，缺失时按空处理。
+`t` 是事件正文，`s` 是备注行，`d: true` 表示已完成（划杠变灰），`c: "y"` 表示标黄提醒。字段可选，缺失时按空处理。
 
 ## 浏览器兼容性
 
