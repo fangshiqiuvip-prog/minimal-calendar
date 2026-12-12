@@ -24,10 +24,13 @@ The whole application is one `index.html` — no framework, no bundler, no `npm 
 
 ## Features
 
-- **4-week rolling grid** (28 days per screen), week starts on Monday
-- **Week labels in the left gutter** — 上上周 / 上周 / 本周 / 下周, the current week accented
+- **3-week rolling grid** (21 days per screen), week starts on Monday
+- **Week labels in the left gutter** — 上周 / 本周 / 下周, the current week accented
 - **Chinese lunar calendar + 24 solar terms** — lunar day beside each date, solar terms highlighted in the accent color
-- **Per-day events** — click a day to open an inline editor; multiple entries per day, each with an optional second line
+- **Chinese public holidays** — statutory days tinted green, each named (元旦 / 春节 / 清明 / 劳动节 / 端午 / 中秋 / 国庆); make-up workdays show a small 「班」 badge; popular imported festivals (Christmas, Valentine's, Halloween) show their name without tinting
+- **Auto-numbered entries** — every item on a day is numbered 1, 2, 3… by position, no time input to fill in
+- **Drag to reorder** — press the number (or hold the text for 220 ms) and drag; order and numbering follow instantly
+- **Per-day events** — click a day to open the inline editor; multiple entries per day, each with an optional second line
 - **Done & highlight states** — tick an entry to strike it through and grey it out; mark it yellow to keep it in sight
 - **Keyboard-first** — `←` / `→` to page, `T` for today, `Esc` to close
 - **Local-only storage with triple redundancy**:
@@ -58,6 +61,7 @@ python -m http.server 8000
 ```
 .
 ├── index.html            # everything: HTML + CSS + JS
+├── holidays.js           # public-holiday data (one entry per year)
 ├── lib/
 │   └── solarlunar.min.js # lunar calendar / solar terms (third-party, see Credits)
 ├── calendar.ico          # favicon
@@ -66,11 +70,30 @@ python -m http.server 8000
 └── make_icon.py          # regenerates calendar.ico with Pillow (dev only)
 ```
 
+## Holidays
+
+`holidays.js` is plain data — the app reads it at load time, so a year can be updated without touching any code:
+
+```js
+window.HOLIDAYS = {
+  version: '2027 已公布 · 2026-11-05',
+  years: {
+    2027: {
+      days: { '2027-01-01': '元旦', '2027-02-05': '春节', /* … */ },
+      work: ['2027-01-31', '2027-02-14', /* … */]
+    }
+  },
+  foreign: { '02-14': '情人节', '10-31': '万圣夜', '12-25': '圣诞' }
+};
+```
+
+A year with no entry yet falls back to the **statutory** days only (New Year's Day; Lunar New Year's Eve through day 3; Qingming; May 1–2; Dragon Boat; Mid-Autumn; Oct 1–3). Make-up workdays are never guessed, so a 3-day holiday is never shown as 7.
+
 ## Customize
 
 - **Colors** — edit the `:root` custom properties at the top of `index.html` (`--accent`, `--line`, …)
 - **Week start** — defaults to Monday; see `mondayOf()` and the weekday header
-- **Days per screen** — the view always renders 4 weeks; adjust the `-14` offset in `startDate` and the `w < 4` loop inside `render()`
+- **Weeks per screen** — set `WEEK_ROWS` (3 by default) and the `-7` offset in `startDate`
 - **Icon** — `pip install pillow && python make_icon.py`
 
 ## Data format
@@ -80,14 +103,14 @@ Exported backups are a JSON object keyed by `YYYY-MM-DD`, each value an array of
 ```json
 {
   "2026-12-07": [
-    { "t": "10:00 standup", "s": "bring the quarterly numbers" },
-    { "t": "Reply to client email", "s": "", "d": true },
-    { "t": "Renew the domain", "s": "", "c": "y" }
+    { "s": "bring the quarterly numbers to standup" },
+    { "s": "reply to the client email", "d": true },
+    { "s": "renew the domain", "c": "y" }
   ]
 }
 ```
 
-`t` is the event text, `s` is the optional second line, `d: true` marks the entry as done, and `c: "y"` marks it as highlighted (yellow).
+`s` is the event text (the only field that matters — an entry with no text is dropped), `d: true` marks it as done, `c: "y"` marks it as highlighted (yellow). An old `t` field is ignored by the UI and kept untouched in stored data for backward compatibility.
 
 ## Browser support
 
@@ -121,9 +144,12 @@ Tested on recent Chrome, Edge, Firefox and Safari. Requires `localStorage`, `Ind
 
 ## 功能
 
-- **4 周滚动视图**（每屏 28 天），周一开始
-- **左侧周标签**：上上周 / 上周 / 本周 / 下周，当前周用主题色标出
+- **3 周滚动视图**（每屏 21 天），周一开始
+- **左侧周标签**：上周 / 本周 / 下周，当前周用主题色标出
 - **农历 + 二十四节气**：日期旁显示农历日、初一显示月份，节气用主题色标出
+- **中国法定节假日**：放假日整格淡绿并标出节日名（元旦 / 春节 / 清明 / 劳动节 / 端午 / 中秋 / 国庆），调休上班日带一个「班」字角标；圣诞、情人节、万圣夜这类民间会过的国外节日只显示名字、不染色
+- **自动序号**：每天的事项按顺序编号 1、2、3…，不用填时间
+- **拖动排序**：按住序号直接拖，或按住文字停 0.2 秒再拖，顺序和编号立刻跟着变
 - **事件记录**：点日期格弹出编辑面板，一天多条，可加第二行备注
 - **完成与标黄**：每条事件可勾选完成（划杠变灰），也可标黄提醒，一眼看出哪件还没做
 - **今天高亮**，当前选中格有描边
@@ -156,6 +182,7 @@ python -m http.server 8000
 ```
 .
 ├── index.html            # 全部逻辑与样式（HTML + CSS + JS 单文件）
+├── holidays.js           # 节假日数据（一年一条，可自行更新）
 ├── lib/
 │   └── solarlunar.min.js # 农历/节气计算库（第三方，见致谢）
 ├── calendar.ico          # 站点图标
@@ -164,11 +191,30 @@ python -m http.server 8000
 └── make_icon.py          # 用 Pillow 生成 calendar.ico 的脚本（开发用）
 ```
 
+## 节假日数据
+
+`holidays.js` 是纯数据，程序启动时读取，**更新某一年不用改任何代码**：
+
+```js
+window.HOLIDAYS = {
+  version: '2027 已公布 · 2026-11-05',
+  years: {
+    2027: {
+      days: { '2027-01-01': '元旦', '2027-02-05': '春节', /* … */ },
+      work: ['2027-01-31', '2027-02-14', /* … */]
+    }
+  },
+  foreign: { '02-14': '情人节', '10-31': '万圣夜', '12-25': '圣诞' }
+};
+```
+
+某一年还没录入时，程序只按**法定日**兜底（元旦；春节除夕到初三；清明；劳动节 5/1–5/2；端午；中秋；国庆 10/1–10/3），**不会猜调休**，避免把 3 天假期显示成 7 天。
+
 ## 自定义
 
 - **配色**：`index.html` 顶部 `:root` 里有 `--accent`（主色）、`--line` 等变量，改完立即生效
 - **周起始日**：默认周一，逻辑集中在 `mondayOf()` 与星期标题栏
-- **视图范围**：固定渲染 4 周，起始点由 `startDate` 里的 `-14` 决定（本周一往前两周），循环条件在 `render()` 的 `w < 4`
+- **每屏周数**：改 `WEEK_ROWS`（默认 3），起始点由 `startDate` 里的 `-7` 决定
 - **重新生成图标**：`pip install pillow` 后运行 `python make_icon.py`
 
 ## 数据格式
@@ -178,14 +224,14 @@ python -m http.server 8000
 ```json
 {
   "2026-12-07": [
-    { "t": "上午 10:00 周会", "s": "带上季度数据" },
-    { "t": "给客户回邮件", "s": "", "d": true },
-    { "t": "续费域名", "s": "", "c": "y" }
+    { "s": "带季度数据去周会" },
+    { "s": "给客户回邮件", "d": true },
+    { "s": "续费域名", "c": "y" }
   ]
 }
 ```
 
-`t` 是事件正文，`s` 是备注行，`d: true` 表示已完成（划杠变灰），`c: "y"` 表示标黄提醒。字段可选，缺失时按空处理。
+`s` 是事件正文（唯一必需的字段，空内容会被自动清掉），`d: true` 表示已完成（划杠变灰），`c: "y"` 表示标黄提醒。老数据里的 `t` 字段程序不再使用，但会原样保留，不影响读取。
 
 ## 浏览器兼容性
 

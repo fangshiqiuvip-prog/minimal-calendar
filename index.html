@@ -55,7 +55,7 @@
   .weekdays div{text-align:center;font-size:12px;color:var(--muted)}
 
   /* ---------- month grid ---------- */
-  .grid{flex:1;display:grid;grid-template-columns:36px repeat(7,1fr);grid-template-rows:repeat(4,1fr);min-height:0}
+  .grid{flex:1;display:grid;grid-template-columns:36px repeat(7,1fr);grid-template-rows:repeat(3,1fr);min-height:0}
 
   /* 左侧「本周 / 上周」竖排标签 */
   .wlab{
@@ -73,6 +73,9 @@
   }
   .cell:nth-child(8n){border-right:none}
   .cell:hover{background:var(--hover)}
+  /* 法定节假日：淡绿（放在「今天」前面，让今天优先） */
+  .cell.hol{background:#e9f5eb}
+  .cell.hol:hover{background:#dff0e3}
   /* 今天整格淡蓝色 */
   .cell.today{background:#e8f3fd}
   .cell.today:hover{background:#ddecfb}
@@ -89,6 +92,13 @@
 
   .lun{font-size:12px;color:var(--muted);line-height:1;margin:0}
   .lun.term{color:var(--accent)}
+  /* 节日名 */
+  .lun.hol{color:#2f7d5f;font-weight:600}
+  /* 调休上班标记 */
+  .wd{
+    font-size:10px;line-height:1;color:#a9741d;background:#fdf0d8;
+    border-radius:3px;padding:2px 3px;margin-left:1px;flex:none;
+  }
   .out .lun{color:#d3d9de}
 
   .evs{margin-top:4px;display:flex;flex-direction:column;gap:2px;flex:1;overflow:hidden}
@@ -133,7 +143,22 @@
     border:none;background:transparent;outline:none;font-family:inherit;font-size:13px;
     color:var(--ink);padding:6px 2px;border-bottom:1px solid transparent;min-width:0;
   }
-  .row input.t{width:44px;text-align:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  /* 序号：既是编号，也是拖动排序的把手 */
+  .row .no{
+    flex:none;min-width:18px;text-align:right;padding-top:8px;
+    font-size:12px;line-height:18px;color:var(--muted);
+    font-variant-numeric:tabular-nums;user-select:none;
+    cursor:grab;border-radius:4px;
+  }
+  .row .no:hover{color:var(--accent);background:#eaf5f4}
+  .row .no:active{cursor:grabbing}
+  /* 按住待拖状态：给一点反馈，让人知道「可以拖了」 */
+  .row.holding{background:#f1f8f7;box-shadow:0 0 0 1px #cfe8e3}
+  .row.holding .no{color:var(--accent)}
+  .row.dragging{background:#fff;border-radius:8px;box-shadow:0 8px 22px rgba(15,23,42,.16),0 0 0 1px #d7ebe7}
+  .row.dragging .no{color:var(--accent);cursor:grabbing}
+  .rows.dragging{cursor:grabbing;user-select:none}
+  .rows.dragging .row:hover{background:transparent}
   .row textarea.s{
     flex:1;resize:none;overflow:hidden;line-height:20px;min-height:32px;
     white-space:pre-wrap;word-break:break-word;
@@ -220,6 +245,7 @@
 <input type="file" id="file" accept=".json,application/json" hidden>
 
 <script src="lib/solarlunar.min.js"></script>
+<script src="holidays.js"></script>
 <script>
 (function () {
   'use strict';
@@ -286,7 +312,9 @@
   function addDays(d, n) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   }
-  var startDate = addDays(mondayOf(new Date()), -14);   // 默认给到：上上周 / 上周 / 本周 / 下周
+  var startDate = addDays(mondayOf(new Date()), -7);    // 默认给到：上周 / 本周 / 下周
+  var WEEK_ROWS = 3;
+  var PAGE_DAYS = WEEK_ROWS * 7;
 
   function weekOffsetOf(weekStart) {
     var thisMon = mondayOf(new Date());
@@ -298,7 +326,7 @@
     if (off === -2) return '上上周';
     if (off === 1) return '下周';
     if (off === 2) return '下下周';
-    return off > 0 ? (off + 1) + '周后' : (Math.abs(off) + 1) + '周前';
+    return off > 0 ? off + '周后' : Math.abs(off) + '周前';
   }
 
   var gridEl = document.getElementById('grid');
@@ -326,29 +354,28 @@
 
   /* ============ 渲染 ============ */
   // 按添加的先后顺序取事件（保留它在 data[key] 里的原始下标，方便点选）
+  // 只认「内容」：序号是排出来的，不再由时间字段决定
+  function hasText(e) { return !!(e && e.s && e.s.trim()); }
+
   function eventEntries(key) {
     var arr = data[key] || [];
     var out = [];
     for (var i = 0; i < arr.length; i++) {
-      var e = arr[i];
-      if ((e.t && e.t.trim()) || (e.s && e.s.trim())) out.push({ e: e, i: i });
+      if (hasText(arr[i])) out.push({ e: arr[i], i: i });
     }
     return out;
   }
 
-  function makeEvEl(entry) {
+  function makeEvEl(entry, no) {
     var e = entry.e;
     var div = document.createElement('div');
     div.className = 'ev' + (e.d ? ' done' : '') + (e.c === 'y' ? ' hl' : '');
     div.dataset.i = entry.i;
-    var t = (e.t || '').trim();
     var s = (e.s || '').trim();
-    if (t) {
-      var sp = document.createElement('span');
-      sp.className = 'tm';
-      sp.textContent = t;
-      div.appendChild(sp);
-    }
+    var sp = document.createElement('span');
+    sp.className = 'tm';
+    sp.textContent = no;                    // 序号 = 当天第几条
+    div.appendChild(sp);
     var tt = document.createElement('span');
     tt.className = 'tt';
     tt.textContent = s;
@@ -362,7 +389,7 @@
     if (!box) return;
     var entries = eventEntries(key);
     box.innerHTML = '';
-    for (var i = 0; i < entries.length; i++) box.appendChild(makeEvEl(entries[i]));
+    for (var i = 0; i < entries.length; i++) box.appendChild(makeEvEl(entries[i], i + 1));
 
     var fits = function () { return box.scrollHeight <= box.clientHeight + 1; };
     var removed = 0;
@@ -397,19 +424,87 @@
     } catch (e) { return { text: '', term: false }; }
   }
 
+  /* ============ 节假日 ============ */
+  var HOL = window.HOLIDAYS || { version: '', years: {}, foreign: {} };
+  var holYears = {};
+
+  // 有官方数据的年份直接用；没有就按「法定基准日」兜底
+  function buildHolidayYear(y) {
+    if (holYears[y]) return holYears[y];
+
+    var out = { days: {}, work: {}, official: false };
+    var yd = HOL.years && HOL.years[y];
+
+    if (yd) {
+      out.official = true;
+      var k;
+      for (k in yd.days) if (Object.prototype.hasOwnProperty.call(yd.days, k)) out.days[k] = yd.days[k];
+      for (k = 0; k < (yd.work || []).length; k++) out.work[yd.work[k]] = 1;
+      holYears[y] = out;
+      return out;
+    }
+
+    // 兜底：只标法定日，不推算调休（避免把 3 天说成 7 天）
+    out.days[y + '-01-01'] = '元旦';
+    out.days[y + '-05-01'] = '劳动节';
+    out.days[y + '-05-02'] = '劳动节';
+    out.days[y + '-10-01'] = '国庆';
+    out.days[y + '-10-02'] = '国庆';
+    out.days[y + '-10-03'] = '国庆';
+
+    if (L && L.solar2lunar) {
+      var d = new Date(y, 0, 1);
+      for (var n = 0; n < 366; n++) {
+        if (d.getFullYear() !== y) break;
+        var r = null;
+        try { r = L.solar2lunar(d.getFullYear(), d.getMonth() + 1, d.getDate()); } catch (e) { r = null; }
+        if (r) {
+          var key = keyOf(d);
+          if (r.term === '清明') out.days[key] = '清明';
+          if (r.lMonth === 1 && r.lDay === 1) {
+            out.days[key] = '春节';
+            out.days[keyOf(addDays(d, -1))] = '春节';      // 除夕
+          }
+          if (r.lMonth === 1 && r.lDay > 1 && r.lDay <= 3) out.days[key] = '春节';
+          if (r.lMonth === 5 && r.lDay === 5) out.days[key] = '端午';
+          if (r.lMonth === 8 && r.lDay === 15) out.days[key] = '中秋';
+        }
+        d.setDate(d.getDate() + 1);
+      }
+    }
+
+    holYears[y] = out;
+    return out;
+  }
+
+  // 返回 { name, green, work, official }
+  function holidayInfoOf(d) {
+    var yd = buildHolidayYear(d.getFullYear());
+    var key = keyOf(d);
+    var info = { name: '', green: false, work: false, official: yd.official };
+    if (yd.days[key]) { info.name = yd.days[key]; info.green = true; }
+    if (yd.work[key]) info.work = true;
+
+    if (!info.name && HOL.foreign) {
+      var mmdd = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      if (HOL.foreign[mmdd]) info.name = HOL.foreign[mmdd];     // 只显示名字，不染色
+    }
+    return info;
+  }
+
   function render() {
-    var end = addDays(startDate, 27);
+    var end = addDays(startDate, PAGE_DAYS - 1);
     var head = startDate.getFullYear() + '年' + (startDate.getMonth() + 1) + '月' + startDate.getDate() + '日 – ';
     head += (end.getFullYear() !== startDate.getFullYear() ? end.getFullYear() + '年' : '') +
             (end.getMonth() + 1) + '月' + end.getDate() + '日';
     ymEl.textContent = head;
 
     var todayKey = keyOf(new Date());
-    gridEl.style.gridTemplateRows = 'repeat(4, 1fr)';
+    gridEl.style.gridTemplateRows = 'repeat(' + WEEK_ROWS + ', 1fr)';
 
     var html = '';
 
-    for (var w = 0; w < 4; w++) {
+    for (var w = 0; w < WEEK_ROWS; w++) {
       var wStart = addDays(startDate, w * 7);
       var off = weekOffsetOf(wStart);
       html += '<div class="wlab' + (off === 0 ? ' now' : '') + '">' + weekLabel(off) + '</div>';
@@ -417,10 +512,17 @@
         var d = addDays(wStart, i);
         var key = keyOf(d);
         var lun = lunarInfoOf(d);
+        var hol = holidayInfoOf(d);
+        var lunCls = 'lun', lunTxt = lun.text;
+        if (hol.name) { lunCls += ' hol'; lunTxt = hol.name; }      // 节日名顶替农历小字
+        else if (lun.term) lunCls += ' term';
         html += '<div class="cell' + (key === todayKey ? ' today' : '') +
+                (hol.green ? ' hol' : '') + (hol.work ? ' workday' : '') +
                 '" data-key="' + key + '">' +
                 '<div class="dhead"><div class="num">' + d.getDate() + '</div>' +
-                '<div class="lun' + (lun.term ? ' term' : '') + '">' + esc(lun.text) + '</div></div>' +
+                '<div class="' + lunCls + '">' + esc(lunTxt) + '</div>' +
+                (hol.work ? '<span class="wd">班</span>' : '') +
+                '</div>' +
                 '<div class="evs"></div>' +
                 '</div>';
       }
@@ -453,12 +555,6 @@
     openTimer = closeTimer = null;
   }
 
-  function padTime(v) {
-    v = (v || '').replace(/[^\d:]/g, '');
-    if (/^\d{3,4}$/.test(v)) v = v.slice(0, v.length - 2) + ':' + v.slice(-2);
-    return v.slice(0, 5);
-  }
-
   function autoGrow(el) {
     el.style.height = 'auto';
     el.style.height = Math.max(32, el.scrollHeight) + 'px';
@@ -469,11 +565,14 @@
     if (!list || !list.length) list = data[curKey] = [{ t: '', s: '' }];
     var rowsEl = popEl.querySelector('#rows');
     var html = '';
+    var no = 0;                                   // 只给有内容的行编号
     for (var i = 0; i < list.length; i++) {
       var it = list[i] || {};
+      var has = hasText(it);
+      if (has) no++;
       html += '<div class="row' + (it.d ? ' done' : '') + '" data-i="' + i + '">' +
               '<button class="cb' + (it.d ? ' on' : '') + '" title="' + (it.d ? '已完成，点一下取消' : '标记完成') + '">' + (it.d ? '✓' : '○') + '</button>' +
-              '<input class="t" maxlength="5" placeholder="时间" value="' + esc(it.t || '') + '">' +
+              '<span class="no" title="按住上下拖动，可以调整顺序">' + (has ? no : '') + '</span>' +
               '<textarea class="s" rows="1" placeholder="要做什么">' + esc(it.s || '') + '</textarea>' +
               '<button class="mk' + (it.c === 'y' ? ' on' : '') + '" title="标黄提醒">▮</button>' +
               '<button class="x" title="删除">×</button>' +
@@ -505,10 +604,13 @@
     })() : null;
 
     var sub = '';
+    var hol = holidayInfoOf(d);
     if (lun) {
       sub = (lun.monthCn || '') + (lun.dayCn || '');
       if (lun.term) sub += ' · ' + lun.term;
     }
+    if (hol.name) sub = hol.name + (sub ? ' · ' + sub : '');
+    if (hol.work) sub += ' · 调休上班';
 
     popEl.innerHTML =
       '<div class="ph"><div>' +
@@ -537,6 +639,7 @@
     popEl.querySelector('#rows').addEventListener('input', onRowInput);
     popEl.querySelector('#rows').addEventListener('keydown', onRowKey);
     popEl.querySelector('#rows').addEventListener('click', onRowClick);
+    popEl.querySelector('#rows').addEventListener('pointerdown', onRowsPointerDown);
   }
 
   function position(cell) {
@@ -569,6 +672,7 @@
 
   function closePop(force) {
     cleanupEmpty(curKey);
+    endDrag();                                    // 拖动中途关卡片，别留半截状态
     var old = gridEl.querySelector('.cell.sel');
     if (old) old.classList.remove('sel');
     popEl.classList.remove('show');
@@ -578,25 +682,33 @@
 
   function cleanupEmpty(key) {
     if (!key || !data[key]) return;
-    data[key] = data[key].filter(function (e) { return (e.t && e.t.trim()) || (e.s && e.s.trim()); });
+    data[key] = data[key].filter(hasText);       // 只留写过内容的
     if (!data[key].length) delete data[key];
     save();
   }
 
+  function refreshNumbers() {
+    if (!curKey) return;
+    var rows = popEl.querySelectorAll('#rows .row');
+    var n = 0;
+    for (var k = 0; k < rows.length; k++) {
+      var el = rows[k].querySelector('textarea.s');
+      var has = !!(el && el.value.trim());
+      if (has) n++;
+      var noEl = rows[k].querySelector('.no');
+      if (noEl) noEl.textContent = has ? n : '';
+    }
+  }
+
   function onRowInput(e) {
     var el = e.target;
-    if (!el.matches('input, textarea')) return;
+    if (!el.matches('textarea.s')) return;
     var row = el.closest('.row');
     var i = +row.dataset.i;
     if (!data[curKey] || !data[curKey][i]) return;
-    if (el.classList.contains('t')) {
-      var v = padTime(el.value);
-      if (v !== el.value) el.value = v;
-      data[curKey][i].t = v;
-    } else {
-      data[curKey][i].s = el.value;
-      autoGrow(el);                       // 边打边长高
-    }
+    data[curKey][i].s = el.value;
+    autoGrow(el);                       // 边打边长高
+    refreshNumbers();                   // 从空行开始写时，序号立刻出现
     save();
     updateCell(curKey);
   }
@@ -605,6 +717,9 @@
     // 这里会重绘行，元素随之被替换，必须阻止冒泡到 document，
     // 否则 document 的「点外面关闭」会误判成点了外面，把卡片关掉
     e.stopPropagation();
+
+    // 刚拖完的那一下，不要再当成「点空白 = 切换完成」
+    if (suppressClick) { suppressClick = false; return; }
 
     var btn = e.target.closest('button');
     var row, i, list;
@@ -633,6 +748,7 @@
 
     // 点在这一行的空白处，也算「完成」
     if (e.target.closest('input, textarea')) return;
+    if (e.target.closest('.no')) return;          // 序号是拖动把手，单击不切换完成
     row = e.target.closest('.row');
     if (!row) return;
     i = +row.dataset.i;
@@ -642,6 +758,113 @@
     renderRows(false);
     save();
     updateCell(curKey);
+  }
+
+  /* ============ 拖动排序：按住序号，或按住某一条不松手 ============ */
+  var drag = null, suppressClick = false, suppressTimer = null;
+  var HOLD_MS = 220;            // 在文字上要按住 220ms 才进入拖动，避免误碰
+
+  function onRowsPointerDown(e) {
+    if (e.button !== 0) return;
+    if (e.target.closest('button')) return;              // 圆圈/标黄/删除不参与拖动
+    var row = e.target.closest('.row');
+    if (!row) return;
+    var inField = !!e.target.closest('textarea, input');
+    drag = {
+      row: row, id: e.pointerId, x: e.clientX, y: e.clientY,
+      started: false, armed: !inField, timer: null
+    };
+    if (inField) {
+      drag.timer = setTimeout(function () {
+        if (!drag) return;
+        drag.armed = true;
+        drag.row.classList.add('holding');
+      }, HOLD_MS);
+    }
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    clearTimeout(drag.timer);
+    var row = drag.row, box = document.getElementById('rows');
+    if (row) row.classList.remove('dragging', 'holding');
+    if (box) box.classList.remove('dragging');
+    try { if (drag.started) row.releasePointerCapture(drag.id); } catch (x) {}
+    drag = null;
+  }
+
+  function onRowsPointerMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var box = document.getElementById('rows');
+    if (!box) return;
+
+    if (!drag.started) {
+      var dy0 = Math.abs(e.clientY - drag.y);
+      if (!drag.armed) {
+        // 还没按住够时间就动了 → 当作普通点选/改文字，放弃拖动
+        if (dy0 > 4 || Math.abs(e.clientX - drag.x) > 4) endDrag();
+        return;
+      }
+      if (dy0 < 4) return;                               // 手抖不算拖
+      drag.started = true;
+      clearTimeout(drag.timer);
+      drag.row.classList.remove('holding');
+      drag.row.classList.add('dragging');
+      box.classList.add('dragging');
+      try { document.getSelection().removeAllRanges(); } catch (x) {}
+      try { drag.row.setPointerCapture(drag.id); } catch (x) {}
+    }
+
+    // 拖到列表边缘时自动滚动
+    var bb = box.getBoundingClientRect();
+    if (e.clientY < bb.top + 22) box.scrollTop -= 10;
+    else if (e.clientY > bb.bottom - 22) box.scrollTop += 10;
+
+    // 指针越过哪一行的中线，就插到哪一行前面
+    var rows = box.querySelectorAll('.row');
+    var target = null;
+    for (var k = 0; k < rows.length; k++) {
+      var r = rows[k];
+      if (r === drag.row) continue;
+      var b = r.getBoundingClientRect();
+      if (e.clientY < b.top + b.height / 2) { target = r; break; }
+    }
+    if (target) {
+      if (target.previousElementSibling !== drag.row) box.insertBefore(drag.row, target);
+    } else if (box.lastElementChild !== drag.row) {
+      box.appendChild(drag.row);
+    }
+  }
+
+  function onRowsPointerUp(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var started = drag.started;
+    var box = document.getElementById('rows');
+    var list = (curKey && data[curKey]) || [];
+
+    if (started) {
+      // 按 DOM 的新顺序重排数据（用原始下标取，绝不丢条目）
+      var nodes = box ? box.querySelectorAll('.row') : [];
+      var next = [];
+      for (var k = 0; k < nodes.length; k++) {
+        var item = list[+nodes[k].dataset.i];
+        if (item && next.indexOf(item) < 0) next.push(item);
+      }
+      for (var j = 0; j < list.length; j++) if (next.indexOf(list[j]) < 0) next.push(list[j]);
+      endDrag();
+      if (curKey && next.length) {
+        data[curKey] = next;
+        renderRows(false);
+        save();
+        updateCell(curKey);
+      }
+      suppressClick = true;                  // 吃掉拖动结束后紧跟的那次 click
+      clearTimeout(suppressTimer);
+      suppressTimer = setTimeout(function () { suppressClick = false; }, 400);
+      return;
+    }
+
+    endDrag();                                // 没真拖：交给 click 正常处理
   }
 
   function onRowKey(e) {
@@ -701,6 +924,10 @@
     menuEl.classList.remove('show');
   });
 
+  window.addEventListener('pointermove', onRowsPointerMove);
+  window.addEventListener('pointerup', onRowsPointerUp);
+  window.addEventListener('pointercancel', onRowsPointerUp);
+
   document.addEventListener('keydown', function (e) {
     var tag = (document.activeElement && document.activeElement.tagName) || '';
     var typing = tag === 'INPUT' || tag === 'TEXTAREA';
@@ -719,11 +946,11 @@
 
   function shiftWeeks(n) {
     closePop(true);
-    startDate = addDays(startDate, n * 28);
+    startDate = addDays(startDate, n * PAGE_DAYS);
     render();
   }
   function goToday() {
-    startDate = addDays(mondayOf(new Date()), -14);
+    startDate = addDays(mondayOf(new Date()), -7);
     render();
   }
 
@@ -849,6 +1076,11 @@
   }
 
   /* ============ 启动 ============ */
+  var hintEl = menuEl.querySelector('.hint');
+  if (hintEl) {
+    hintEl.textContent = '数据存在本机，建议偶尔点一次「导出备份」。' +
+      (HOL.version ? '　节假日：' + HOL.version : '');
+  }
   render();
   idbOpen();
 
@@ -859,8 +1091,8 @@
     if (k === lastTodayKey) return;
     lastTodayKey = k;
     // 到了新的一天：如果今天已经不在当前这 4 周里，就把视图挪回本周
-    var from = keyOf(startDate), to = keyOf(addDays(startDate, 27));
-    if (k < from || k > to) startDate = addDays(mondayOf(new Date()), -14);
+    var from = keyOf(startDate), to = keyOf(addDays(startDate, PAGE_DAYS - 1));
+    if (k < from || k > to) startDate = addDays(mondayOf(new Date()), -7);
     render();
   }, 30000);
 })();
